@@ -219,10 +219,18 @@
 
             await arresta();
 
-            comunica(
-              "QR riconosciuto. " +
-              "Collegamento al gestionale non ancora attivo."
-            );
+            
+if (window.opener && !window.opener.closed) {
+  comunica(
+    "QR letto. Collegamento al controller in preparazione."
+  );
+} else {
+  comunica(
+    "QR letto correttamente. " +
+    "Apri lo scanner dal controller del Circolo."
+  );
+}
+
           },
           function () {}
         );
