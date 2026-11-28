@@ -260,5 +260,36 @@
     verifica.addEventListener("click", verificaCodice);
   </script>
 
+<script>
+(function () {
+  const pulsante = document.createElement("button");
+  pulsante.type = "button";
+  pulsante.textContent = "Test collegamento";
+  pulsante.style.background = "#64748b";
+
+  pulsante.addEventListener("click", function () {
+    if (!window.opener || window.opener.closed) {
+      comunica(
+        "Nessuna finestra di collegamento rilevata."
+      );
+      return;
+    }
+
+    window.opener.postMessage(
+      {
+        tipo: "CCL_TEST_COLLEGAMENTO",
+        messaggio: "Scanner GitHub attivo"
+      },
+      "*"
+    );
+
+    comunica("Messaggio di prova inviato.");
+  });
+
+  document.querySelector(".contenitore")
+    .appendChild(pulsante);
+})();
+</script>
+
 </body>
 </html>
