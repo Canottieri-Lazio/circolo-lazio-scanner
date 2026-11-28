@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>Circolo Canottieri Lazio - Scanner QR</title>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 18px;
+      background: #f2f4f7;
+      color: #17324d;
+      font-family: Arial, sans-serif;
+    }
+
+    .contenitore {
+      max-width: 460px;
+      margin: 20px auto;
+      padding: 24px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px #00000012;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 23px;
+      text-align: center;
+    }
+
+    .sottotitolo {
+      text-align: center;
+      color: #64748b;
+      margin: 12px 0 28px;
+    }
+
+    #lettoreQr {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+      margin: 18px 0;
+    }
+
+    button {
+      display: block;
+      width: 100%;
+      padding: 17px;
+      margin: 12px 0;
+      border: 0;
+      border-radius: 10px;
+      background: #173c65;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .secondario {
+      background: #64748b;
+    }
+
+    input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+    }
+
+    .messaggio {
+      margin-top: 18px;
+      text-align: center;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .nota {
+      text-align: center;
+      color: #64748b;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="contenitore">
+
+    <h1>Circolo Canottieri Lazio</h1>
+
+    <p class="sottotitolo">
+      Scanner tessera soci
+    </p>
+
+    <div id="lettoreQr"></div>
+
+    <button id="avvia" type="button">
+      Avvia fotocamera
+    </button>
+
+    <button id="ferma"
+            class="secondario"
+            type="button"
+            disabled>
+      Ferma fotocamera
+    </button>
+
+    <p class="nota">
+      In alternativa puoi inserire
+      manualmente il codice della tessera.
+    </p>
+
+    <input id="codiceManuale"
+           type="text"
+           placeholder="Codice tessera"
+           autocomplete="off"
+           spellcheck="false">
+
+    <button id="verifica"
+            type="button">
+      Verifica codice
+    </button>
+
+    <p id="messaggio"
+       class="messaggio"
+       role="status"
+       aria-live="polite">
+      Scanner pronto per il test.
+    </p>
+
+    <p class="nota">
+      Versione di sviluppo.
+      Nessuna presenza verrà registrata.
+    </p>
+
+  </main>
+
+  <script>
+    const avvia = document.getElementById("avvia");
+    const ferma = document.getElementById("ferma");
+    const verifica = document.getElementById("verifica");
+    const codiceManuale =
+      document.getElementById("codiceManuale");
+    const messaggio =
+      document.getElementById("messaggio");
+
+    let lettore = null;
+    let stato = "fermo";
+
+    function comunica(testo) {
+      messaggio.textContent = testo;
+    }
+
+    async function arresta() {
+      if (stato !== "attivo" || !lettore) return;
+
+      stato = "arresto";
+      ferma.disabled = true;
+
+      try {
+        await lettore.stop();
+        lettore.clear();
+        lettore = null;
+        stato = "fermo";
+        avvia.disabled = false;
+        comunica("Fotocamera fermata.");
+      } catch (errore) {
+        stato = "attivo";
+        ferma.disabled = false;
+        comunica("Errore nell'arresto della fotocamera.");
+      }
+    }
+
+    async function avviaCamera() {
+      if (stato !== "fermo") return;
+
+      if (typeof Html5Qrcode === "undefined") {
+        comunica("Libreria QR non disponibile.");
+        return;
+      }
+
+      stato = "avvio";
+      avvia.disabled = true;
+      comunica("Richiesta autorizzazione fotocamera...");
+
+      try {
+        lettore = new Html5Qrcode("lettoreQr");
+
+        await lettore.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 240 },
+          async function (testo) {
+            if (stato !== "attivo") return;
+
+            const codice = String(testo).trim();
+
+            if (!/^[a-fA-F0-9]{64}$/.test(codice)) {
+              return;
+            }
+
+            codiceManuale.value = codice;
+            comunica("QR letto correttamente.");
+
+            await arresta();
+
+            comunica(
+              "QR riconosciuto. " +
+              "Collegamento al gestionale non ancora attivo."
+            );
+          },
+          function () {}
+        );
+
+        stato = "attivo";
+        ferma.disabled = false;
+        comunica("Fotocamera attiva. Inquadra il QR.");
+
+      } catch (errore) {
+        stato = "fermo";
+        avvia.disabled = false;
+        comunica(
+          "Fotocamera non disponibile. " +
+          "Verifica le autorizzazioni del browser."
+        );
+      }
+    }
+
+    function verificaCodice() {
+      const codice = codiceManuale.value.trim();
+
+      if (!/^[a-fA-F0-9]{64}$/.test(codice)) {
+        comunica("Formato del codice non valido.");
+        return;
+      }
+
+      comunica(
+        "Formato del codice corretto. " +
+        "Verifica sul gestionale non ancora attiva."
+      );
+    }
+
+    avvia.addEventListener("click", avviaCamera);
+    ferma.addEventListener("click", arresta);
+    verifica.addEventListener("click", verificaCodice);
+  </script>
+
+</body>
+</html>
