@@ -299,5 +299,74 @@ if (window.opener && !window.opener.closed) {
 })();
 </script>
 
+<script>
+(function () {
+  let origineController = null;
+
+  window.addEventListener("message", function(evento) {
+    if (evento.source !== window.opener) {
+      return;
+    }
+
+    if (
+      !evento.data ||
+      evento.data.tipo !== "CCL_SCANNER_INIT"
+    ) {
+      return;
+    }
+
+    let dominio;
+
+    try {
+      dominio = new URL(evento.origin).hostname;
+    } catch (errore) {
+      return;
+    }
+
+    const origineGoogle =
+      dominio === "script.google.com" ||
+      dominio.endsWith(".googleusercontent.com");
+
+    if (!origineGoogle) {
+      return;
+    }
+
+    origineController = evento.origin;
+
+    comunica(
+      "Collegamento al controller riconosciuto."
+    );
+  });
+
+  window.inviaQrAlController = function(codice) {
+    if (
+      !origineController ||
+      !window.opener ||
+      window.opener.closed
+    ) {
+      comunica(
+        "Controller non collegato. " +
+        "Apri lo scanner dal controller."
+      );
+      return false;
+    }
+
+    if (!/^[a-fA-F0-9]{64}$/.test(codice)) {
+      return false;
+    }
+
+    window.opener.postMessage(
+      {
+        tipo: "CCL_QR_LETTO",
+        codice: codice
+      },
+      origineController
+    );
+
+    return true;
+  };
+})();
+</script>
+
 </body>
 </html>
