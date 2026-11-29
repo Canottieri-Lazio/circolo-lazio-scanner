@@ -303,19 +303,15 @@ if (window.opener && !window.opener.closed) {
 (function () {
   let origineController = null;
 
-  window.addEventListener("message", function(evento) {
-    if (evento.source !== window.opener) {
-      return;
-    }
+window.addEventListener("message", function(evento) {
+  if (
+    !evento.data ||
+    evento.data.tipo !== "CCL_SCANNER_INIT"
+  ) {
+    return;
+  }
 
-    if (
-      !evento.data ||
-      evento.data.tipo !== "CCL_SCANNER_INIT"
-    ) {
-      return;
-    }
-
-    let dominio;
+  let dominio;
 
     try {
       dominio = new URL(evento.origin).hostname;
