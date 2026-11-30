@@ -275,6 +275,8 @@ if (window.opener && !window.opener.closed) {
   pulsante.textContent = "Test collegamento";
   pulsante.style.background = "#64748b";
 
+window.cclSessioneScanner = crypto.randomUUID();
+
   pulsante.addEventListener("click", function () {
     if (!window.opener || window.opener.closed) {
       comunica(
