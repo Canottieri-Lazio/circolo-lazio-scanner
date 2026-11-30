@@ -285,13 +285,16 @@ window.cclSessioneScanner = crypto.randomUUID();
       return;
     }
 
-    window.opener.postMessage(
-      {
-        tipo: "CCL_TEST_COLLEGAMENTO",
-        messaggio: "Scanner GitHub attivo"
-      },
-      "*"
-    );
+  
+window.opener.postMessage(
+  {
+    tipo: "CCL_TEST_COLLEGAMENTO",
+    messaggio: "Scanner GitHub attivo",
+    sessione: window.cclSessioneScanner
+  },
+  "*"
+);
+
 
     comunica("Messaggio di prova inviato.");
   });
