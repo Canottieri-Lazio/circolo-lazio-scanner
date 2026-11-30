@@ -363,13 +363,15 @@ if (
       return false;
     }
 
-    window.opener.postMessage(
-      {
-        tipo: "CCL_QR_LETTO",
-        codice: codice
-      },
-      origineController
-    );
+   
+window.opener.postMessage(
+  {
+    tipo: "CCL_QR_LETTO",
+    codice: codice,
+    sessione: window.cclSessioneScanner
+  },
+  origineController
+);
 
     return true;
   };
