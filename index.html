@@ -220,14 +220,16 @@
             await arresta();
 
             
-if (window.opener && !window.opener.closed) {
+
+const inviato =
+  typeof window.inviaQrAlController === "function" &&
+  window.inviaQrAlController(codice);
+
+if (inviato) {
   comunica(
-    "QR letto. Collegamento al controller in preparazione."
-  );
-} else {
-  comunica(
-    "QR letto correttamente. " +
-    "Apri lo scanner dal controller del Circolo."
+    "QR trasmesso al controller. " +
+    "Verifica i dati del socio prima " +
+    "di confermare la presenza."
   );
 }
 
