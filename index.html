@@ -259,10 +259,18 @@ if (inviato) {
         return;
       }
 
-      comunica(
-        "Formato del codice corretto. " +
-        "Verifica sul gestionale non ancora attiva."
-      );
+      
+const inviato =
+  typeof window.inviaQrAlController === "function" &&
+  window.inviaQrAlController(codice);
+
+if (inviato) {
+  comunica(
+    "QR trasmesso al controller. " +
+    "Attendi la verifica del socio."
+  );
+}
+
     }
 
     avvia.addEventListener("click", avviaCamera);
