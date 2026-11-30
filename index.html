@@ -33,6 +33,19 @@
     }
     .messaggio { margin-top: 18px; text-align: center; line-height: 1.5; font-size: 14px; }
     .nota { text-align: center; color: #64748b; font-size: 13px; line-height: 1.5; }
+    .campo-titolo { display: block; font-weight: 700; margin: 16px 0 9px; }
+    #risultatiRicerca { margin: 12px 0 18px; }
+    .risultato {
+      border: 1px solid #dce3ea; padding: 12px; margin: 8px 0;
+      border-radius: 10px; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px;
+    }
+    .risultato span { font-size: 15px; overflow-wrap: anywhere; }
+    .risultato button { width: auto; min-width: 100px; margin: 0; padding: 12px; }
+    .alternativa { margin-top: 14px; padding: 12px; border: 1px solid #dce3ea; border-radius: 10px; }
+    .alternativa summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+    .alternativa input { margin-top: 12px; }
+
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -52,10 +65,22 @@
     <button id="avvia" type="button" disabled>Avvia fotocamera</button>
     <button id="ferma" class="secondario" type="button" disabled>Ferma fotocamera</button>
 
-    <p class="nota">In alternativa, inserisci manualmente il codice della tessera.</p>
-    <input id="codiceManuale" type="text" placeholder="Codice tessera"
-           autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button id="verifica" type="button" disabled>Invia codice al controller</button>
+    <label class="campo-titolo" for="ricercaSocio">Cerca socio per nome o cognome</label>
+    <input id="ricercaSocio" type="search" placeholder="Almeno 3 caratteri"
+           minlength="3" maxlength="60" autocomplete="off" spellcheck="false">
+    <button id="cercaSocio" type="button" disabled>Cerca socio</button>
+    <div id="risultatiRicerca" role="region" aria-live="polite" hidden></div>
+
+    <details class="alternativa">
+      <summary>Inserisci codice QR manualmente</summary>
+      <input id="codiceManuale" type="text" placeholder="Codice tessera"
+             autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="verifica" type="button" disabled>Invia codice al controller</button>
+    </details>
+
+    <button id="tornaController" class="secondario" type="button">
+      Torna al controller
+    </button>
 
     <p id="messaggio" class="messaggio" role="status" aria-live="polite">
       Attendi il collegamento al controller.
@@ -74,6 +99,10 @@
       const ferma = document.getElementById("ferma");
       const verifica = document.getElementById("verifica");
       const riprova = document.getElementById("riprovaCollegamento");
+      const campoRicerca = document.getElementById("ricercaSocio");
+      const pulsanteCerca = document.getElementById("cercaSocio");
+      const contenitoreRisultati = document.getElementById("risultatiRicerca");
+      const pulsanteTorna = document.getElementById("tornaController");
       const campo = document.getElementById("codiceManuale");
       const messaggio = document.getElementById("messaggio");
       const statoCollegamento = document.getElementById("statoCollegamento");
@@ -86,6 +115,8 @@
       let origineController = null;
       let collegato = false;
       let sessioneScanner = null;
+      let ricercaCorrente = null;
+      let ricercaInCorso = false;
 
       function comunica(testo) {
         messaggio.textContent = testo;
@@ -96,11 +127,16 @@
         ferma.disabled = statoCamera !== "attivo";
         verifica.disabled = !collegato;
         riprova.hidden = collegato;
+        pulsanteCerca.disabled = !collegato || ricercaInCorso;
       }
 
       function richiediCollegamento() {
         collegato = false;
         origineController = null;
+        ricercaCorrente = null;
+        ricercaInCorso = false;
+        contenitoreRisultati.hidden = true;
+        contenitoreRisultati.replaceChildren();
         aggiornaComandi();
 
         if (!window.opener || window.opener.closed) {
@@ -162,6 +198,125 @@
         comunica("Pronto. Inquadra una tessera o inserisci il codice.");
         aggiornaComandi();
       });
+
+
+      // Riceve l'elenco limitato dei soci dal controller gia' autorizzato.
+      // Nessuna credenziale o QR e' condivisa con la pagina GitHub.
+      window.addEventListener("message", function (evento) {
+        const dati = evento.data;
+        if (
+          !collegato || !origineController ||
+          evento.origin !== origineController ||
+          !dati || typeof dati !== "object" ||
+          dati.sessione !== sessioneScanner
+        ) return;
+
+        if (
+          dati.tipo !== "CCL_RISULTATI_RICERCA" &&
+          dati.tipo !== "CCL_ERRORE_RICERCA"
+        ) return;
+
+        if (!ricercaCorrente || dati.richiesta !== ricercaCorrente) return;
+        ricercaInCorso = false;
+        aggiornaComandi();
+
+        contenitoreRisultati.replaceChildren();
+        contenitoreRisultati.hidden = false;
+        if (dati.tipo === "CCL_ERRORE_RICERCA") {
+          contenitoreRisultati.textContent =
+            "Ricerca non disponibile. Riprova dal controller.";
+          return;
+        }
+
+        const soci = Array.isArray(dati.soci) ? dati.soci.slice(0, 20) : [];
+        if (soci.length === 0) {
+          contenitoreRisultati.textContent = "Nessun socio attivo trovato.";
+          return;
+        }
+
+        soci.forEach(function (socio) {
+          if (
+            !socio || typeof socio.idSocio !== "string" ||
+            typeof socio.nome !== "string" ||
+            typeof socio.cognome !== "string"
+          ) return;
+
+          const riga = document.createElement("div");
+          riga.className = "risultato";
+          const nome = document.createElement("span");
+          nome.textContent = socio.cognome + " " + socio.nome;
+          const inserisci = document.createElement("button");
+          inserisci.type = "button";
+          inserisci.textContent = "Inserisci";
+          inserisci.addEventListener("click", async function () {
+            if (statoCamera === "attivo") {
+              try { await arrestaFotocamera(); } catch (_) { return; }
+            }
+            if (!collegato || !window.opener || window.opener.closed) {
+              comunica("Controller non collegato.");
+              return;
+            }
+            window.opener.postMessage({
+              tipo: "CCL_SCEGLI_SOCIO",
+              sessione: sessioneScanner,
+              idSocio: socio.idSocio
+            }, origineController);
+            comunica("Socio selezionato. Tocca Torna al controller per la verifica.");
+          });
+          riga.append(nome, inserisci);
+          contenitoreRisultati.appendChild(riga);
+        });
+
+        if (dati.limitato === true) {
+          const avviso = document.createElement("p");
+          avviso.className = "nota";
+          avviso.textContent = "Mostrati i primi 20 risultati. Specifica meglio la ricerca.";
+          contenitoreRisultati.appendChild(avviso);
+        }
+      });
+
+      function cercaSocio() {
+        if (!collegato || !origineController || !window.opener || window.opener.closed) {
+          comunica("Controller non collegato.");
+          return;
+        }
+
+        const termine = campoRicerca.value.trim();
+        if (termine.length < 3 || termine.length > 60) {
+          comunica("Inserisci almeno 3 caratteri del nome o cognome.");
+          return;
+        }
+
+        ricercaCorrente = window.crypto.randomUUID();
+        ricercaInCorso = true;
+        contenitoreRisultati.hidden = true;
+        contenitoreRisultati.replaceChildren();
+        aggiornaComandi();
+        comunica("Ricerca dei soci in corso...");
+
+        window.opener.postMessage({
+          tipo: "CCL_CERCA_SOCIO",
+          sessione: sessioneScanner,
+          richiesta: ricercaCorrente,
+          termine: termine
+        }, origineController);
+      }
+
+      async function tornaAlController() {
+        if (statoCamera === "attivo") {
+          try { await arrestaFotocamera(); } catch (_) {}
+        }
+        if (window.opener && !window.opener.closed) {
+          try { window.opener.focus(); } catch (_) {}
+          // Le schede aperte da window.open possono essere chiuse dallo script.
+          // Alcuni browser mobili impediscono la chiusura: usare le schede Chrome.
+          window.close();
+        }
+        comunica(
+          "Se la scheda rimane aperta, tocca l'icona delle schede " +
+          "di Chrome e scegli Controller Circolo Canottieri Lazio."
+        );
+      }
 
       function inviaQrAlController(codice) {
         if (
@@ -273,6 +428,18 @@
       });
       verifica.addEventListener("click", invioManuale);
       riprova.addEventListener("click", richiediCollegamento);
+      pulsanteCerca.addEventListener("click", cercaSocio);
+      campoRicerca.addEventListener("keydown", function (evento) {
+        if (evento.key === "Enter") cercaSocio();
+      });
+      campoRicerca.addEventListener("input", function () {
+        ricercaCorrente = null;
+        ricercaInCorso = false;
+        contenitoreRisultati.hidden = true;
+        contenitoreRisultati.replaceChildren();
+        aggiornaComandi();
+      });
+      pulsanteTorna.addEventListener("click", tornaAlController);
 
       // Il collegamento parte automaticamente all'apertura dal controller.
       window.addEventListener("load", richiediCollegamento);
