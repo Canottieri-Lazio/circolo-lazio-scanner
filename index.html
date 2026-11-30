@@ -42,9 +42,6 @@
     }
     .risultato span { font-size: 15px; overflow-wrap: anywhere; }
     .risultato button { width: auto; min-width: 100px; margin: 0; padding: 12px; }
-    .alternativa { margin-top: 14px; padding: 12px; border: 1px solid #dce3ea; border-radius: 10px; }
-    .alternativa summary { cursor: pointer; font-size: 14px; font-weight: 600; }
-    .alternativa input { margin-top: 12px; }
 
     [hidden] { display: none !important; }
   </style>
@@ -71,12 +68,6 @@
     <button id="cercaSocio" type="button" disabled>Cerca socio</button>
     <div id="risultatiRicerca" role="region" aria-live="polite" hidden></div>
 
-    <details class="alternativa">
-      <summary>Inserisci codice QR manualmente</summary>
-      <input id="codiceManuale" type="text" placeholder="Codice tessera"
-             autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button id="verifica" type="button" disabled>Invia codice al controller</button>
-    </details>
 
     <button id="tornaController" class="secondario" type="button">
       Torna al controller
@@ -97,13 +88,11 @@
 
       const avvia = document.getElementById("avvia");
       const ferma = document.getElementById("ferma");
-      const verifica = document.getElementById("verifica");
       const riprova = document.getElementById("riprovaCollegamento");
       const campoRicerca = document.getElementById("ricercaSocio");
       const pulsanteCerca = document.getElementById("cercaSocio");
       const contenitoreRisultati = document.getElementById("risultatiRicerca");
       const pulsanteTorna = document.getElementById("tornaController");
-      const campo = document.getElementById("codiceManuale");
       const messaggio = document.getElementById("messaggio");
       const statoCollegamento = document.getElementById("statoCollegamento");
       const formatoQr = /^[a-fA-F0-9]{64}$/;
@@ -125,7 +114,6 @@
       function aggiornaComandi() {
         avvia.disabled = !collegato || statoCamera !== "fermo";
         ferma.disabled = statoCamera !== "attivo";
-        verifica.disabled = !collegato;
         riprova.hidden = collegato;
         pulsanteCerca.disabled = !collegato || ricercaInCorso;
       }
@@ -195,7 +183,7 @@
         origineController = evento.origin;
         collegato = true;
         statoCollegamento.textContent = "Controller collegato.";
-        comunica("Pronto. Inquadra una tessera o inserisci il codice.");
+        comunica("Pronto. Inquadra una tessera o cerca il socio per nome o cognome.");
         aggiornaComandi();
       });
 
@@ -357,7 +345,7 @@
       async function avviaFotocamera() {
         if (!collegato || statoCamera !== "fermo") return;
         if (typeof Html5Qrcode === "undefined") {
-          comunica("Libreria QR non caricata. Utilizza il codice manuale.");
+          comunica("Libreria QR non caricata. Cerca il socio per nome o cognome.");
           return;
         }
 
@@ -377,7 +365,6 @@
               if (!formatoQr.test(codice)) return;
 
               letturaInCorso = true;
-              campo.value = codice;
               try {
                 await arrestaFotocamera();
                 inviaQrAlController(codice);
@@ -398,26 +385,10 @@
             try { lettore.clear(); } catch (_) {}
           }
           lettore = null;
-          comunica("Fotocamera non disponibile. Controlla i permessi o usa il codice manuale.");
+          comunica("Fotocamera non disponibile. Controlla i permessi oppure cerca il socio per nome o cognome.");
         } finally {
           aggiornaComandi();
         }
-      }
-
-      async function invioManuale() {
-        if (!collegato) {
-          comunica("Controller non collegato.");
-          return;
-        }
-        const codice = campo.value.trim();
-        if (!formatoQr.test(codice)) {
-          comunica("Il codice della tessera non ha un formato valido.");
-          return;
-        }
-        if (statoCamera === "attivo") {
-          try { await arrestaFotocamera(); } catch (errore) { return; }
-        }
-        inviaQrAlController(codice);
       }
 
       avvia.addEventListener("click", avviaFotocamera);
@@ -426,7 +397,6 @@
           .then(function () { comunica("Fotocamera fermata."); })
           .catch(function () {});
       });
-      verifica.addEventListener("click", invioManuale);
       riprova.addEventListener("click", richiediCollegamento);
       pulsanteCerca.addEventListener("click", cercaSocio);
       campoRicerca.addEventListener("keydown", function (evento) {
