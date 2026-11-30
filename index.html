@@ -1,392 +1,283 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1">
-
-  <title>Circolo Canottieri Lazio - Scanner QR</title>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Circolo Canottieri Lazio - Scanner tessere</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; }
     body {
-      margin: 0;
-      padding: 18px;
-      background: #f2f4f7;
-      color: #17324d;
+      margin: 0; padding: 16px;
+      background: #f2f4f7; color: #17324d;
       font-family: Arial, sans-serif;
     }
-
     .contenitore {
-      max-width: 460px;
-      margin: 20px auto;
-      padding: 24px;
-      background: white;
-      border-radius: 16px;
+      max-width: 460px; margin: 16px auto; padding: 22px;
+      background: #fff; border-radius: 16px;
       box-shadow: 0 4px 20px #00000012;
     }
-
-    h1 {
-      margin: 0;
-      font-size: 23px;
-      text-align: center;
-    }
-
-    .sottotitolo {
-      text-align: center;
-      color: #64748b;
-      margin: 12px 0 28px;
-    }
-
-    #lettoreQr {
-      width: 100%;
-      overflow: hidden;
-      border-radius: 10px;
-      margin: 18px 0;
-    }
-
+    h1 { margin: 0; text-align: center; font-size: 23px; }
+    .sottotitolo { text-align: center; color: #64748b; margin: 12px 0 24px; }
+    #lettoreQr { width: 100%; overflow: hidden; border-radius: 10px; margin: 16px 0; }
     button {
-      display: block;
-      width: 100%;
-      padding: 17px;
-      margin: 12px 0;
-      border: 0;
-      border-radius: 10px;
-      background: #173c65;
-      color: white;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
+      display: block; width: 100%; padding: 16px; margin: 12px 0;
+      border: 0; border-radius: 10px; background: #173c65;
+      color: #fff; font-size: 16px; font-weight: bold; cursor: pointer;
     }
-
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .secondario {
-      background: #64748b;
-    }
-
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .secondario { background: #64748b; }
     input {
-      width: 100%;
-      padding: 14px;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      font-size: 15px;
+      width: 100%; padding: 14px; border: 1px solid #cbd5e1;
+      border-radius: 10px; font-size: 15px;
     }
-
-    .messaggio {
-      margin-top: 18px;
-      text-align: center;
-      line-height: 1.5;
-      font-size: 14px;
-    }
-
-    .nota {
-      text-align: center;
-      color: #64748b;
-      font-size: 13px;
-      line-height: 1.5;
-    }
+    .messaggio { margin-top: 18px; text-align: center; line-height: 1.5; font-size: 14px; }
+    .nota { text-align: center; color: #64748b; font-size: 13px; line-height: 1.5; }
+    [hidden] { display: none !important; }
   </style>
 </head>
-
 <body>
-
   <main class="contenitore">
-
     <h1>Circolo Canottieri Lazio</h1>
+    <p class="sottotitolo">Scanner tessera soci</p>
 
-    <p class="sottotitolo">
-      Scanner tessera soci
+    <p id="statoCollegamento" class="messaggio" role="status" aria-live="polite">
+      Collegamento al controller in corso...
     </p>
+    <button id="riprovaCollegamento" class="secondario" type="button" hidden>
+      Riprova collegamento
+    </button>
 
     <div id="lettoreQr"></div>
+    <button id="avvia" type="button" disabled>Avvia fotocamera</button>
+    <button id="ferma" class="secondario" type="button" disabled>Ferma fotocamera</button>
 
-    <button id="avvia" type="button">
-      Avvia fotocamera
-    </button>
+    <p class="nota">In alternativa, inserisci manualmente il codice della tessera.</p>
+    <input id="codiceManuale" type="text" placeholder="Codice tessera"
+           autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="verifica" type="button" disabled>Invia codice al controller</button>
 
-    <button id="ferma"
-            class="secondario"
-            type="button"
-            disabled>
-      Ferma fotocamera
-    </button>
-
+    <p id="messaggio" class="messaggio" role="status" aria-live="polite">
+      Attendi il collegamento al controller.
+    </p>
     <p class="nota">
-      In alternativa puoi inserire
-      manualmente il codice della tessera.
+      La scansione da sola non registra presenze: è sempre necessaria
+      la conferma del responsabile nel controller.
     </p>
-
-    <input id="codiceManuale"
-           type="text"
-           placeholder="Codice tessera"
-           autocomplete="off"
-           spellcheck="false">
-
-    <button id="verifica"
-            type="button">
-      Verifica codice
-    </button>
-
-    <p id="messaggio"
-       class="messaggio"
-       role="status"
-       aria-live="polite">
-      Scanner pronto per il test.
-    </p>
-
-    <p class="nota">
-      Versione di sviluppo.
-      Nessuna presenza verrà registrata.
-    </p>
-
   </main>
 
   <script>
-    const avvia = document.getElementById("avvia");
-    const ferma = document.getElementById("ferma");
-    const verifica = document.getElementById("verifica");
-    const codiceManuale =
-      document.getElementById("codiceManuale");
-    const messaggio =
-      document.getElementById("messaggio");
+    (function () {
+      "use strict";
 
-    let lettore = null;
-    let stato = "fermo";
+      const avvia = document.getElementById("avvia");
+      const ferma = document.getElementById("ferma");
+      const verifica = document.getElementById("verifica");
+      const riprova = document.getElementById("riprovaCollegamento");
+      const campo = document.getElementById("codiceManuale");
+      const messaggio = document.getElementById("messaggio");
+      const statoCollegamento = document.getElementById("statoCollegamento");
+      const formatoQr = /^[a-fA-F0-9]{64}$/;
+      const formatoSessione = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-    function comunica(testo) {
-      messaggio.textContent = testo;
-    }
+      let lettore = null;
+      let statoCamera = "fermo";
+      let letturaInCorso = false;
+      let origineController = null;
+      let collegato = false;
+      let sessioneScanner = null;
 
-    async function arresta() {
-      if (stato !== "attivo" || !lettore) return;
-
-      stato = "arresto";
-      ferma.disabled = true;
-
-      try {
-        await lettore.stop();
-        lettore.clear();
-        lettore = null;
-        stato = "fermo";
-        avvia.disabled = false;
-        comunica("Fotocamera fermata.");
-      } catch (errore) {
-        stato = "attivo";
-        ferma.disabled = false;
-        comunica("Errore nell'arresto della fotocamera.");
-      }
-    }
-
-    async function avviaCamera() {
-      if (stato !== "fermo") return;
-
-      if (typeof Html5Qrcode === "undefined") {
-        comunica("Libreria QR non disponibile.");
-        return;
+      function comunica(testo) {
+        messaggio.textContent = testo;
       }
 
-      stato = "avvio";
-      avvia.disabled = true;
-      comunica("Richiesta autorizzazione fotocamera...");
+      function aggiornaComandi() {
+        avvia.disabled = !collegato || statoCamera !== "fermo";
+        ferma.disabled = statoCamera !== "attivo";
+        verifica.disabled = !collegato;
+        riprova.hidden = collegato;
+      }
 
-      try {
-        lettore = new Html5Qrcode("lettoreQr");
+      function richiediCollegamento() {
+        collegato = false;
+        origineController = null;
+        aggiornaComandi();
 
-        await lettore.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: 240 },
-          async function (testo) {
-            if (stato !== "attivo") return;
+        if (!window.opener || window.opener.closed) {
+          statoCollegamento.textContent = "Controller non trovato.";
+          comunica("Apri lo scanner dal pulsante Registra presenza del controller.");
+          return;
+        }
 
-            const codice = String(testo).trim();
+        if (!window.crypto || typeof window.crypto.randomUUID !== "function") {
+          statoCollegamento.textContent = "Collegamento non disponibile.";
+          comunica("Questo browser non supporta l'identificativo di sessione richiesto.");
+          return;
+        }
 
-            if (!/^[a-fA-F0-9]{64}$/.test(codice)) {
-              return;
-            }
+        // La sessione cambia ad ogni tentativo. Il messaggio iniziale non
+        // contiene token del responsabile, codici QR o dati personali.
+        sessioneScanner = window.crypto.randomUUID();
+        if (!formatoSessione.test(sessioneScanner)) {
+          comunica("Impossibile creare la sessione.");
+          return;
+        }
 
-            codiceManuale.value = codice;
-            comunica("QR letto correttamente.");
+        statoCollegamento.textContent = "Collegamento al controller in corso...";
+        comunica("Attendi la risposta del controller.");
 
-            await arresta();
-
-            
-
-const inviato =
-  typeof window.inviaQrAlController === "function" &&
-  window.inviaQrAlController(codice);
-
-if (inviato) {
-  comunica(
-    "QR trasmesso al controller. " +
-    "Verifica i dati del socio prima " +
-    "di confermare la presenza."
-  );
-}
-
+        window.opener.postMessage(
+          {
+            tipo: "CCL_TEST_COLLEGAMENTO",
+            messaggio: "Scanner GitHub attivo",
+            sessione: sessioneScanner
           },
-          function () {}
-        );
-
-        stato = "attivo";
-        ferma.disabled = false;
-        comunica("Fotocamera attiva. Inquadra il QR.");
-
-      } catch (errore) {
-        stato = "fermo";
-        avvia.disabled = false;
-        comunica(
-          "Fotocamera non disponibile. " +
-          "Verifica le autorizzazioni del browser."
+          "*"
         );
       }
-    }
 
-    function verificaCodice() {
-      const codice = codiceManuale.value.trim();
+      window.addEventListener("message", function (evento) {
+        if (!evento.data || evento.data.tipo !== "CCL_SCANNER_INIT") return;
+        if (!sessioneScanner || evento.data.sessione !== sessioneScanner) return;
 
-      if (!/^[a-fA-F0-9]{64}$/.test(codice)) {
-        comunica("Formato del codice non valido.");
-        return;
+        let url;
+        try {
+          url = new URL(evento.origin);
+        } catch (errore) {
+          return;
+        }
+
+        // Il controller Apps Script può rispondere dal dominio script.google.com
+        // oppure dal proprio iframe su googleusercontent.com.
+        const host = url.hostname.toLowerCase();
+        const origineGoogle = url.protocol === "https:" && (
+          host === "script.google.com" || host.endsWith(".googleusercontent.com")
+        );
+        if (!origineGoogle) return;
+
+        // Associa la destinazione esatta della risposta alla sessione valida.
+        origineController = evento.origin;
+        collegato = true;
+        statoCollegamento.textContent = "Controller collegato.";
+        comunica("Pronto. Inquadra una tessera o inserisci il codice.");
+        aggiornaComandi();
+      });
+
+      function inviaQrAlController(codice) {
+        if (
+          !collegato || !origineController || !window.opener ||
+          window.opener.closed || !formatoQr.test(codice)
+        ) {
+          comunica("Collegamento assente o codice non valido. Riprova dal controller.");
+          return false;
+        }
+
+        window.opener.postMessage(
+          { tipo: "CCL_QR_LETTO", codice: codice, sessione: sessioneScanner },
+          origineController
+        );
+        comunica("Codice inviato. Torna al controller per verificare il socio e confermare.");
+        return true;
       }
 
-      
-const inviato =
-  typeof window.inviaQrAlController === "function" &&
-  window.inviaQrAlController(codice);
+      async function arrestaFotocamera() {
+        if (statoCamera !== "attivo" || !lettore) return;
+        statoCamera = "arresto";
+        aggiornaComandi();
 
-if (inviato) {
-  comunica(
-    "QR trasmesso al controller. " +
-    "Attendi la verifica del socio."
-  );
-}
+        try {
+          await lettore.stop();
+          lettore.clear();
+          lettore = null;
+          statoCamera = "fermo";
+        } catch (errore) {
+          statoCamera = "attivo";
+          comunica("Impossibile fermare la fotocamera. Riprova.");
+          throw errore;
+        } finally {
+          aggiornaComandi();
+        }
+      }
 
-    }
+      async function avviaFotocamera() {
+        if (!collegato || statoCamera !== "fermo") return;
+        if (typeof Html5Qrcode === "undefined") {
+          comunica("Libreria QR non caricata. Utilizza il codice manuale.");
+          return;
+        }
 
-    avvia.addEventListener("click", avviaCamera);
-    ferma.addEventListener("click", arresta);
-    verifica.addEventListener("click", verificaCodice);
+        statoCamera = "avvio";
+        letturaInCorso = false;
+        aggiornaComandi();
+        comunica("Richiesta autorizzazione fotocamera...");
+
+        try {
+          lettore = new Html5Qrcode("lettoreQr");
+          await lettore.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: 240 },
+            async function (testoLetto) {
+              if (statoCamera !== "attivo" || letturaInCorso) return;
+              const codice = String(testoLetto || "").trim();
+              if (!formatoQr.test(codice)) return;
+
+              letturaInCorso = true;
+              campo.value = codice;
+              try {
+                await arrestaFotocamera();
+                inviaQrAlController(codice);
+              } catch (errore) {
+                comunica("QR letto, ma non è stato possibile fermare la fotocamera.");
+              } finally {
+                letturaInCorso = false;
+              }
+            },
+            function () {}
+          );
+
+          statoCamera = "attivo";
+          comunica("Fotocamera attiva. Inquadra il QR della tessera.");
+        } catch (errore) {
+          statoCamera = "fermo";
+          if (lettore) {
+            try { lettore.clear(); } catch (_) {}
+          }
+          lettore = null;
+          comunica("Fotocamera non disponibile. Controlla i permessi o usa il codice manuale.");
+        } finally {
+          aggiornaComandi();
+        }
+      }
+
+      async function invioManuale() {
+        if (!collegato) {
+          comunica("Controller non collegato.");
+          return;
+        }
+        const codice = campo.value.trim();
+        if (!formatoQr.test(codice)) {
+          comunica("Il codice della tessera non ha un formato valido.");
+          return;
+        }
+        if (statoCamera === "attivo") {
+          try { await arrestaFotocamera(); } catch (errore) { return; }
+        }
+        inviaQrAlController(codice);
+      }
+
+      avvia.addEventListener("click", avviaFotocamera);
+      ferma.addEventListener("click", function () {
+        arrestaFotocamera()
+          .then(function () { comunica("Fotocamera fermata."); })
+          .catch(function () {});
+      });
+      verifica.addEventListener("click", invioManuale);
+      riprova.addEventListener("click", richiediCollegamento);
+
+      // Il collegamento parte automaticamente all'apertura dal controller.
+      window.addEventListener("load", richiediCollegamento);
+      aggiornaComandi();
+    })();
   </script>
-
-<script>
-(function () {
-  const pulsante = document.createElement("button");
-  pulsante.type = "button";
-  pulsante.textContent = "Test collegamento";
-  pulsante.style.background = "#64748b";
-
-window.cclSessioneScanner = crypto.randomUUID();
-
-  pulsante.addEventListener("click", function () {
-    if (!window.opener || window.opener.closed) {
-      comunica(
-        "Nessuna finestra di collegamento rilevata."
-      );
-      return;
-    }
-
-  
-window.opener.postMessage(
-  {
-    tipo: "CCL_TEST_COLLEGAMENTO",
-    messaggio: "Scanner GitHub attivo",
-    sessione: window.cclSessioneScanner
-  },
-  "*"
-);
-
-
-    comunica("Messaggio di prova inviato.");
-  });
-
-  document.querySelector(".contenitore")
-    .appendChild(pulsante);
-})();
-</script>
-
-<script>
-(function () {
-  let origineController = null;
-
-window.addEventListener("message", function(evento) {
-  if (
-    !evento.data ||
-    evento.data.tipo !== "CCL_SCANNER_INIT"
-  ) {
-    return;
-  }
-
-if (
-  typeof window.cclSessioneScanner !== "string" ||
-  evento.data.sessione !== window.cclSessioneScanner
-) {
-  return;
-}
-
-  let dominio;
-
-    try {
-      dominio = new URL(evento.origin).hostname;
-    } catch (errore) {
-      return;
-    }
-
-    const origineGoogle =
-      dominio === "script.google.com" ||
-      dominio.endsWith(".googleusercontent.com");
-
-    if (!origineGoogle) {
-      return;
-    }
-
-    origineController = evento.origin;
-
-    comunica(
-      "Collegamento al controller riconosciuto."
-    );
-  });
-
-  window.inviaQrAlController = function(codice) {
-    if (
-      !origineController ||
-      !window.opener ||
-      window.opener.closed
-    ) {
-      comunica(
-        "Controller non collegato. " +
-        "Apri lo scanner dal controller."
-      );
-      return false;
-    }
-
-    if (!/^[a-fA-F0-9]{64}$/.test(codice)) {
-      return false;
-    }
-
-   
-window.opener.postMessage(
-  {
-    tipo: "CCL_QR_LETTO",
-    codice: codice,
-    sessione: window.cclSessioneScanner
-  },
-  origineController
-);
-
-    return true;
-  };
-})();
-</script>
-
 </body>
 </html>
