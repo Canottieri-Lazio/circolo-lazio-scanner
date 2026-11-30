@@ -316,6 +316,13 @@ window.addEventListener("message", function(evento) {
     return;
   }
 
+if (
+  typeof window.cclSessioneScanner !== "string" ||
+  evento.data.sessione !== window.cclSessioneScanner
+) {
+  return;
+}
+
   let dominio;
 
     try {
